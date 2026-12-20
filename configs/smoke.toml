@@ -1,0 +1,11 @@
+seed = 42
+clips_per_track = 1
+segment_seconds = 10
+workers = 2
+epochs = 1
+ast_epochs = 1
+patience = 1
+train_batch = 8
+ast_batch = 2
+ast_unfreeze = 1
+bootstrap = 50

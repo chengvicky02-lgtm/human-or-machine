@@ -126,8 +126,9 @@ def make_figures(manifest, run, cfg, cache_path, ast_path, device, with_umap):
                     clean = robust[robust.model.eq(group.model.iloc[0]) & robust.condition.eq("clean")][metric]
                     if not clean.empty:
                         ax.axhline(clean.iloc[0], linestyle=":", color=line.get_color(), alpha=.55)
-                ax.set(xlabel=xlabel, ylabel=ylabel, ylim=(0, 1.03), xticks=sorted(part.level.unique()))
+                ax.set(xlabel=xlabel, ylabel=ylabel, ylim=(-.02, 1.03), xticks=sorted(part.level.unique()))
             axes[0].legend(fontsize="small")
+            fig.suptitle("Dotted lines show clean-audio baselines.", fontsize="medium")
             save(fig, folder, f"robustness_{name}")
 
     aug = available(run / "metrics" / "augmentation.csv")

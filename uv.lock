@@ -25,11 +25,11 @@ source = { editable = "." }
 dependencies = [
     { name = "huggingface-hub" },
     { name = "imageio-ffmpeg" },
+    { name = "joblib" },
     { name = "librosa" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pandas" },
-    { name = "remotezip" },
     { name = "requests" },
     { name = "safetensors" },
     { name = "scikit-learn" },
@@ -37,6 +37,7 @@ dependencies = [
     { name = "soundfile" },
     { name = "transformers" },
     { name = "umap-learn" },
+    { name = "urllib3" },
 ]
 
 [package.optional-dependencies]
@@ -62,11 +63,11 @@ requires-dist = [
     { name = "gradio", marker = "extra == 'demo'", specifier = ">=5.49,<6" },
     { name = "huggingface-hub", specifier = ">=0.34,<1" },
     { name = "imageio-ffmpeg", specifier = ">=0.6,<0.7" },
+    { name = "joblib", specifier = ">=1.4,<2" },
     { name = "librosa", specifier = ">=0.11,<0.12" },
     { name = "matplotlib", specifier = ">=3.9,<4" },
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "pandas", specifier = ">=2.2,<3" },
-    { name = "remotezip", specifier = ">=0.12,<0.13" },
     { name = "requests", specifier = ">=2.32,<3" },
     { name = "safetensors", specifier = ">=0.5,<1" },
     { name = "scikit-learn", specifier = ">=1.6,<1.9" },
@@ -78,6 +79,7 @@ requires-dist = [
     { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32' and extra == 'cuda'", specifier = "==2.8.0" },
     { name = "transformers", specifier = ">=4.55,<5" },
     { name = "umap-learn", specifier = ">=0.5.8,<0.6" },
+    { name = "urllib3", specifier = ">=2.2,<3" },
 ]
 provides-extras = ["cpu", "cuda", "demo"]
 
@@ -1505,18 +1507,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/0c/ba/390712595d184deecddb3b703d0dddfb6effa6bc6b336cfc81ed06dadef5/regex-2026.12.19-cp313-cp313-win32.whl", hash = "sha256:4748b8e5c41d04f07aec561aaad150155b30d2a312773d672b12d9a4eebf90a4", size = 274675, upload-time = "2026-12-19T01:27:47.53Z" },
     { url = "https://files.pythonhosted.org/packages/2e/33/74dbfa8e479424897ddf365bfe3320fd922b307abf83d2e8c021be259150/regex-2026.12.19-cp313-cp313-win_amd64.whl", hash = "sha256:a095104e378b81f57765b4400b08c5e8ffcba2399079789b3e0288d8d9b7c226", size = 285545, upload-time = "2026-12-19T01:27:48.853Z" },
     { url = "https://files.pythonhosted.org/packages/b1/0b/9a01e455c707c08232c5b49729a20acffcc3b39e98da3470708e4cba8ced/regex-2026.12.19-cp313-cp313-win_arm64.whl", hash = "sha256:3edb49c7fa9c6de7da904e47d32ebf0d0707f5aa31b2549f23e4331e040765a5", size = 286233, upload-time = "2026-12-19T01:27:49.836Z" },
-]
-
-[[package]]
-name = "remotezip"
-version = "0.12.6"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "requests" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/2d/59/fce81d37a393329b4604a3095fe8aa2df216f2de8d70fafced6c57ee7b24/remotezip-0.12.6.tar.gz", hash = "sha256:54a9d93bfe015ec79aa3a3869f0666360aa8d02626c16956e65ca7f33274b4fa", size = 8298, upload-time = "2026-08-29T10:10:13.068Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/cd/75/da5d9332dd0e2d1aff6ee1e5eb84527f0bda6054bd16fe7789f0f51e953a/remotezip-0.12.6-py3-none-any.whl", hash = "sha256:ffbfe0d8658fd56b8de540686ae647e50150f6ee7ec25a2cd96fa6fbadb84418", size = 8573, upload-time = "2026-08-29T10:10:12.086Z" },
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
 # Implementation plan
 
-The project started on December 19, 2026 in an empty workspace. The host reports Windows, Python 3.13.13, uv 0.10.9, 32 logical processors, about 389 GB free storage, and an NVIDIA RTX 5070 Laptop GPU with 8,151 MiB VRAM and driver 591.97. CUDA training is contingent on a Torch kernel probe. The CPU profile also supports MPS on suitable Apple systems.
+The project started on December 19, 2026 in an empty workspace. The host reports Windows, Python 3.13.13, uv 0.10.9, an AMD Ryzen 9 9955HX with 32 logical processors and 31.2 GiB host RAM, about 389 GB free storage, and an NVIDIA RTX 5070 Laptop GPU with about 8 GiB VRAM and driver 591.97. Torch 2.8.0+cu128 passed a CUDA kernel probe. The CPU profile also supports MPS on suitable Apple systems.
 
 Public metadata and archive listings responded after a network-enabled shell request. SONICS offers Suno and Udio archive members plus real-track YouTube IDs. FakeMusicCaps provides a 12.9 GB synthetic ZIP with five generator folders. Its human source is MusicCaps, a separate acquisition. Start by probing individual ZIP members and using openly licensed human recordings where primary source audio cannot be verified. Keep a common human holdout and report source confounding when real and synthetic sources differ.
 

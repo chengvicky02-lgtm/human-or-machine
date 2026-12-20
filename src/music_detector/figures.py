@@ -49,6 +49,8 @@ def make_figures(manifest, run, cfg, cache_path, ast_path, device, with_umap):
         display["Metric"] = display["Metric"].map({"roc_auc":"ROC-AUC", "f1":"F1", "accuracy":"Accuracy"})
         sns.barplot(display, y="Detector", x="Score", hue="Metric", orient="h", ax=ax)
         ax.set(xlim=(0, 1.02), ylabel="", xlabel="Held-out track score")
+        sns.move_legend(ax, "upper center", bbox_to_anchor=(.5, -.17), ncol=3,
+                        title=None, frameon=False)
         save(fig, folder, "model_comparison")
 
         fig, ax = plt.subplots(figsize=(5.5, 4.4))
@@ -93,10 +95,19 @@ def make_figures(manifest, run, cfg, cache_path, ast_path, device, with_umap):
         core = cross[cross.model.eq(model) & ~cross.scenario.str.startswith("budget_")]
         if not core.empty:
             grid = core.pivot(index="scenario", columns="test_generator", values="roc_auc")
-            fig, ax = plt.subplots(figsize=(max(5, len(grid.columns)*.85), max(3, len(grid)*.54)))
-            sns.heatmap(grid, annot=True, fmt=".2f", vmin=0, vmax=1, cmap="viridis",
+            holdout = core.pivot(index="scenario", columns="test_generator", values="held_out")
+            annotations = grid.map(lambda score: f"{score:.3f}" if pd.notna(score) else "")
+            annotations = annotations.mask(holdout.eq(True), annotations + "*")
+            grid.index = [s.replace("caps_without_", "Caps excluding ").replace("StableAudioOpen", "Stable Audio Open")
+                          if s.startswith("caps_") else s.capitalize() + " only" for s in grid.index]
+            grid.columns = [g.replace("StableAudioOpen", "Stable Audio Open")
+                            if g not in ("suno", "udio") else g.capitalize() for g in grid.columns]
+            fig, ax = plt.subplots(figsize=(max(6.5, len(grid.columns)), max(3.5, len(grid)*.59)))
+            sns.heatmap(grid, annot=annotations.to_numpy(), fmt="", vmin=min(.5, grid.min().min()),
+                        vmax=1, cmap="viridis",
                         cbar_kws={"label": "Track ROC-AUC"}, ax=ax)
-            ax.set(title=LABELS[model], xlabel="Test generator", ylabel="Training scenario")
+            ax.set(title=LABELS[model], xlabel="Test generator (* held out from fit and validation)",
+                   ylabel="Training scenario")
             save(fig, folder, "cross_generator")
 
     robust = available(run / "metrics" / "robustness.csv")

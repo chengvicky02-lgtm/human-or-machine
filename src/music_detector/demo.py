@@ -39,17 +39,25 @@ class LocalDetector:
         return ast_extractor(self.ast_path)
 
     def infer(self, path, names, max_segments=60):
+        if not names:
+            raise ValueError("Select at least one trained model")
         wave, rate = load_audio(path)
         seconds_set = {self.available[name]["config"]["segment_seconds"] for name in names}
-        if len(seconds_set) != 1:
-            raise ValueError("The selected models use different window lengths")
+        counts = {self.available[name]["config"]["clips_per_track"] for name in names}
+        if len(seconds_set) != 1 or len(counts) != 1:
+            raise ValueError("The selected models use different evaluation-window protocols")
         seconds = seconds_set.pop()
-        segments = make_segments(wave, rate, seconds, max_segments)
+        wave = resample(wave, rate, NATIVE)
+        reference = dict(make_segments(wave, NATIVE, seconds, counts.pop()))
+        all_windows = dict(make_segments(wave, NATIVE, seconds, max_segments)) if max_segments else {}
+        all_windows.update(reference)
+        segments = sorted(all_windows.items())
         if not segments:
             raise ValueError("No decoded audio")
         timeline = pd.DataFrame({
             "start_seconds": [x[0] for x in segments],
             "end_seconds": [x[0] + len(x[1]) / NATIVE for x in segments],
+            "used_for_classification": [x[0] in reference for x in segments],
         })
         fixed = [padded(x[1], seconds * NATIVE) for x in segments]
         features = [mel_and_mfcc(sample) for sample in fixed]
@@ -70,7 +78,7 @@ class LocalDetector:
             else:
                 score = raw_predict(estimator, ast, self.device, 2)
             timeline[name] = score
-            aggregate = float(np.mean(score))
+            aggregate = float(np.mean(score[timeline.used_for_classification.to_numpy()]))
             threshold = self.available[name]["threshold"]
             label = "AI-generated" if aggregate >= threshold else "Human"
             scores.append({"Model": name, "AI-generation score": aggregate,
@@ -90,9 +98,12 @@ def spectrogram_plot(mel, offset):
 
 def timeline_plot(timeline, names):
     fig, ax = plt.subplots(figsize=(8, 3))
+    midpoint = (timeline.start_seconds + timeline.end_seconds) / 2
+    reference = timeline.used_for_classification
     for name in names:
-        ax.plot((timeline.start_seconds + timeline.end_seconds) / 2, timeline[name],
-                marker="o", label=name)
+        line, = ax.plot(midpoint, timeline[name], marker="o", label=name)
+        ax.scatter(midpoint[reference], timeline.loc[reference, name], s=55, marker="D",
+                   facecolors=line.get_color(), edgecolors="white", linewidth=.7, zorder=3)
     ax.set(xlabel="Segment midpoint (s)", ylabel="AI-generation score", ylim=(-.02, 1.02))
     ax.legend()
     fig.tight_layout()
@@ -133,7 +144,8 @@ def make_app(checkpoint, ast_path, device):
         gr.Markdown(
             "Scores are uncalibrated. The models may be unreliable on unfamiliar generators, "
             "mixed human and AI recordings, and heavily edited music. Pilot training sources "
-            "differ by class. Up to 60 ten-second windows are evaluated per upload."
+            "differ by class. Diamond markers show the validation-matched windows used for the "
+            "track result. The timeline samples up to 60 additional windows."
         )
         analyze.click(run, [source, chosen, compare], [table, spec, timeline], api_name="analyze")
     return app

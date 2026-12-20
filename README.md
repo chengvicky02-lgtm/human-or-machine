@@ -24,6 +24,12 @@ uv run --locked --extra cuda --extra demo music-detector --out results/verificat
 
 The first command uses HTTP byte ranges for selected ZIP members. Its seed, quotas and successful files are recorded in the local inventory. The inventory and trained outputs are locally available after the delivered run. See the [dataset card](docs/dataset_card.md) for primary sources and interpretation. Keep the raw data local. The smoke command runs one epoch on at most three real tracks per generator per split and writes its artifacts separately.
 
+For the exact pilot selection, replace the first command with the following. Each file is checked against the published selection receipt before preparing the split.
+
+~~~powershell
+uv run --locked --extra cuda --extra demo python -m music_detector.acquire --replay manifests/pilot_selection.csv
+~~~
+
 ## Train and evaluate
 
 ~~~powershell
@@ -31,6 +37,7 @@ uv run --locked --extra cuda --extra demo music-detector train
 uv run --locked --extra cuda --extra demo music-detector cross
 uv run --locked --extra cuda --extra demo music-detector robustness --full
 uv run --locked --extra cuda --extra demo music-detector augmentation
+uv run --locked --extra cuda --extra demo music-detector audit
 uv run --locked --extra cuda --extra demo music-detector figures --umap
 uv run --locked --extra cuda --extra demo music-detector demo
 ~~~
@@ -38,6 +45,15 @@ uv run --locked --extra cuda --extra demo music-detector demo
 The AST code uses one [pinned AudioSet AST checkpoint](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593/tree/f826b80d28226b62986cc218e5cec390b1096902). It loads the delivered local copy in `data/pretrained/ast` or downloads that revision from Hugging Face. The demo runs on [127.0.0.1:7860](http://127.0.0.1:7860/) and reads local trained checkpoints.
 
 `configs/pilot.toml` uses one central window per track during evaluation. Use `--config configs/standard.toml --out results/standard` before the subcommand for a longer two-window experiment. For a larger initial sample, for example, request 1,500 human tracks, 600 tracks per SONICS generator, and 60 per FakeMusicCaps generator. The archive servers can rate-limit large sampling runs. `--models` selects a subset for the train, cross, and robustness subcommands. Use the same profile and manifest for comparisons in one output directory.
+
+The delivered expanded run uses the exact 2,997-file selection in `manifests/standard_selection.csv`.
+
+~~~powershell
+uv run --locked --extra cuda --extra demo python -m music_detector.acquire --replay manifests/standard_selection.csv --root data/standard --storage data/research
+uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard prepare data/standard/inventory.csv
+uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard train
+uv run --locked --extra cuda --extra demo python scripts/check_musiccaps_captions.py data/research/manifest.csv data/standard/manifest.csv
+~~~
 
 ## Evaluation protocol
 

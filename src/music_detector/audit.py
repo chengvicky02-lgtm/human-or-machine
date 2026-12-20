@@ -83,14 +83,14 @@ def audit(manifest, run, cfg, ast_path, backend):
     measurements = []
     for name in detector.available:
         started = perf_counter()
-        detector.infer(example.file_path, [name], max_segments=1)
+        _, timeline, _ = detector.infer(example.file_path, [name], max_segments=None)
         cold = perf_counter() - started
         times = []
         for _ in range(5):
             started = perf_counter()
-            detector.infer(example.file_path, [name], max_segments=1)
+            detector.infer(example.file_path, [name], max_segments=None)
             times.append(1000 * (perf_counter() - started))
-        measurements.append(dict(model=name, track_id=example.track_id, num_clips=1,
+        measurements.append(dict(model=name, track_id=example.track_id, num_clips=len(timeline),
                                  device=str(detector.device), first_call_ms=1000*cold,
                                  warm_median_ms=float(np.median(times)),
                                  repeats=len(times)))

@@ -29,6 +29,7 @@ def main():
     robust.add_argument("--models", nargs="+", choices=names, default=["mfcc", "cnn"])
     robust.add_argument("--full", action="store_true")
     subs.add_parser("augmentation")
+    subs.add_parser("audit")
     figures = subs.add_parser("figures")
     figures.add_argument("--umap", action="store_true")
     demo = subs.add_parser("demo")
@@ -49,6 +50,9 @@ def main():
     elif args.command == "figures":
         from .figures import make_figures
         make_figures(args.manifest, args.out, cfg, args.cache, args.ast_path, args.device, args.umap)
+    elif args.command == "audit":
+        from .audit import audit
+        audit(args.manifest, args.out, cfg, args.ast_path, args.device)
     elif args.command == "demo":
         from .demo import make_app
         make_app(args.out / "checkpoints", args.ast_path, args.device).launch(

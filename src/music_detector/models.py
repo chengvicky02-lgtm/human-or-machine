@@ -1,7 +1,4 @@
 """MFCC controls, a compact CNN and AST linear/partial transfer."""
-from copy import deepcopy
-import hashlib
-import json
 import os
 from pathlib import Path
 import random
@@ -23,7 +20,6 @@ from .metrics import aggregate, threshold_for
 
 AST_ID = "MIT/ast-finetuned-audioset-10-10-0.4593"
 AST_REV = "f826b80d28226b62986cc218e5cec390b1096902"
-ARCH = ("mfcc", "metadata", "cnn", "frozen_ast", "tuned_ast")
 META_NUM = ["original_sample_rate", "duration", "original_channels", "container_bitrate"]
 META_CAT = ["audio_format"]
 
@@ -187,10 +183,6 @@ def join_labels(cache, frame):
     return cache["index"].merge(frame, on=["sample_id", "track_id"], how="left", validate="many_to_one")
 
 
-def calibrate(rows, scores):
-    return threshold_for(aggregate(rows.assign(score=scores)))
-
-
 def matrix(model, cache, rows):
     if model == "metadata":
         return rows[META_NUM + META_CAT]
@@ -198,18 +190,27 @@ def matrix(model, cache, rows):
                   "tuned_ast": "ast_input"}[model]]
 
 
+def training_weights(rows):
+    per_track = rows.groupby("track_id")["label"].transform("size")
+    label_counts = rows.drop_duplicates("track_id").label.value_counts()
+    weight = 1. / (per_track * rows.label.map(label_counts))
+    return (weight / weight.mean()).to_numpy()
+
+
 def fit_classical(model, x, rows, train, valid, cfg):
     best = None
+    train_rows = rows.iloc[train]
+    weights = training_weights(train_rows)
     for c in [.01, .1, 1., 10.]:
         scale = StandardScaler()
         if model == "metadata":
             scale = ColumnTransformer([("num", scale, META_NUM),
                                        ("cat", OneHotEncoder(handle_unknown="ignore"), META_CAT)])
-        pipe = make_pipeline(scale, LogisticRegression(C=c, class_weight="balanced",
+        pipe = make_pipeline(scale, LogisticRegression(C=c,
                                                       max_iter=1000, random_state=cfg["seed"]))
         x_train = x.iloc[train] if model == "metadata" else x[train]
         x_valid = x.iloc[valid] if model == "metadata" else x[valid]
-        pipe.fit(x_train, rows.iloc[train].label)
+        pipe.fit(x_train, train_rows.label, logisticregression__sample_weight=weights)
         score = pipe.predict_proba(x_valid)[:, 1]
         tracks = aggregate(rows.iloc[valid].assign(score=score))
         ap = average_precision_score(tracks.label, tracks.score)
@@ -242,9 +243,9 @@ def fit_net(model, x, rows, train, valid, cfg, device, ast_path, augmented=None)
         ast_batch = 1
     batch = ast_batch if ast else (cfg["train_batch"] if device.type != "cpu" else min(16, cfg["train_batch"]))
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs), eta_min=lr / 10)
-    labels = rows.iloc[train].label.to_numpy()
-    count = np.bincount(labels, minlength=2)
-    weight = len(labels) / (2 * count[labels])
+    train_rows = rows.iloc[train]
+    labels = train_rows.label.to_numpy()
+    weight = training_weights(train_rows)
     generator = torch.Generator().manual_seed(cfg["seed"])
     loader = DataLoader(ArrayDataset(x if augmented is None else augmented, train, labels, weight),
                         batch_size=batch, shuffle=True, generator=generator, pin_memory=device.type == "cuda")

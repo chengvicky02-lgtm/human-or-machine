@@ -5,7 +5,8 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import csv
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, fields
+import hashlib
 import io
 import json
 import os
@@ -17,6 +18,7 @@ import zipfile
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 SONICS_REV = "3788dca9f9f11ad92e9097ef4b58eee247661e7f"
 SONICS = f"https://huggingface.co/datasets/awsaf49/sonics/resolve/{SONICS_REV}"
@@ -34,7 +36,9 @@ _thread = threading.local()
 def session():
     if not hasattr(_thread, "session"):
         _thread.session = requests.Session()
-        _thread.session.mount("https://", HTTPAdapter(max_retries=3))
+        retry = Retry(total=4, status_forcelist=(429, 500, 502, 503, 504),
+                      backoff_factor=1, respect_retry_after_header=True)
+        _thread.session.mount("https://", HTTPAdapter(max_retries=retry))
     return _thread.session
 
 
@@ -228,9 +232,13 @@ def list_caps():
     return songs
 
 
-def fetch(song, root, info, size):
+def audio_path(song, root):
     name = song.sample_id.replace(":", "_")
-    path = root / "raw" / song.dataset_source / (name + PurePosixPath(song.member).suffix.lower())
+    return root / "raw" / song.dataset_source / (name + PurePosixPath(song.member).suffix.lower())
+
+
+def fetch(song, root, info, size):
+    path = audio_path(song, root)
     if path.exists() and path.stat().st_size == info.file_size:
         return {**asdict(song), "file_path": path.as_posix()}
     # ZIP local names and extra fields may differ in length from central-directory fields.
@@ -283,11 +291,67 @@ def select(songs, quota, rng):
     return selected
 
 
-def download(root, human, per_generator, caps_per_generator, workers, seed):
+def load_index(url):
+    stream = RemoteArchive(url)
+    with zipfile.ZipFile(stream) as archive:
+        return url, ({item.filename: item for item in archive.infolist()}, stream.size)
+
+
+def write_inventory(root, rows):
+    with (root / "inventory.csv.part").open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    (root / "inventory.csv.part").replace(root / "inventory.csv")
+
+
+def replay(receipt, root, storage, workers):
     root.mkdir(parents=True, exist_ok=True)
+    storage = root if storage is None else storage
+    allowed = {CAPS, f"{FMA}/fma_small.zip"} | {
+        f"{SONICS}/fake_songs/part_{i:02d}.zip" for i in range(1, 11)
+    }
+    with receipt.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    if not rows:
+        raise ValueError("The replay receipt is empty")
+    samples = []
+    missing = set()
+    for row in rows:
+        song = Song(**{field.name: int(row[field.name]) if field.name == "label" else row[field.name]
+                       for field in fields(Song)})
+        if (song.archive not in allowed or not re.fullmatch(r"[a-zA-Z0-9_:\-]+", song.sample_id)
+                or song.dataset_source not in {"FMA", "FakeMusicCaps", "SONICS"}
+                or not re.fullmatch(r"[0-9a-f]{64}", row["checksum"])):
+            raise ValueError(f"Unrecognized archive identity for {song.sample_id}")
+        samples.append((song, row["checksum"]))
+        if not audio_path(song, storage).exists():
+            missing.add(song.archive)
+    with ThreadPoolExecutor(workers) as pool:
+        indices = dict(pool.map(load_index, sorted(missing)))
+
+        def verify(item):
+            song, expected = item
+            path = audio_path(song, storage)
+            if not path.exists():
+                index, size = indices[song.archive]
+                fetch(song, storage, index[song.member], size)
+            with path.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                    raise ValueError(f"Replay checksum differs for {song.sample_id}")
+            return {**asdict(song), "file_path": path.as_posix()}
+
+        inventory = list(pool.map(verify, samples))
+    write_inventory(root, inventory)
+    print(f"Verified {len(inventory)} exact audio files against the receipt.", flush=True)
+
+
+def download(root, human, per_generator, caps_per_generator, workers, seed, storage=None):
+    root.mkdir(parents=True, exist_ok=True)
+    storage = root if storage is None else storage
     with ThreadPoolExecutor(3) as pool:
-        real = pool.submit(list_fma, root)
-        synthetic = pool.submit(list_sonics, root, min(4, workers))
+        real = pool.submit(list_fma, storage)
+        synthetic = pool.submit(list_sonics, storage, min(4, workers))
         caps = pool.submit(list_caps) if caps_per_generator else None
         songs = real.result() + synthetic.result() + (caps.result() if caps else [])
     buckets = defaultdict(list)
@@ -301,19 +365,14 @@ def download(root, human, per_generator, caps_per_generator, workers, seed):
     rng = random.Random(seed)
     selected = {g: select(buckets[g], n, rng) for g, n in quota.items() if n}
     needed = {s.archive for group in selected.values() for s in group}
-    indices = {}
-    def load_index(url):
-        stream = RemoteArchive(url)
-        with zipfile.ZipFile(stream) as archive:
-            return url, ({item.filename: item for item in archive.infolist()}, stream.size)
     with ThreadPoolExecutor(workers) as pool:
-        indices.update(pool.map(load_index, sorted(needed)))
+        indices = dict(pool.map(load_index, sorted(needed)))
     failures = []
     rows = []
     def acquire(song):
         index, size = indices[song.archive]
         try:
-            return fetch(song, root, index[song.member], size), None
+            return fetch(song, storage, index[song.member], size), None
         except (OSError, ValueError, requests.RequestException, zipfile.BadZipFile, KeyError) as exc:
             return None, {"sample_id": song.sample_id, "error": str(exc)}
     with ThreadPoolExecutor(workers) as pool:
@@ -334,23 +393,25 @@ def download(root, human, per_generator, caps_per_generator, workers, seed):
     atomic(root / "acquisition.json", json.dumps(payload, indent=2).encode())
     if not rows:
         raise RuntimeError("No audio downloaded. See acquisition.json.")
-    with (root / "inventory.csv.part").open("w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows(rows)
-    (root / "inventory.csv.part").replace(root / "inventory.csv")
+    write_inventory(root, rows)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("data/research"))
+    parser.add_argument("--storage", type=Path, help="Reuse a previous run's raw audio and upstream indexes")
+    parser.add_argument("--replay", type=Path, help="Reacquire a frozen selection and check its hashes")
     parser.add_argument("--human", type=int, default=400)
     parser.add_argument("--per-generator", type=int, default=200)
     parser.add_argument("--caps-per-generator", type=int, default=0)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    download(args.root, args.human, args.per_generator, args.caps_per_generator, args.workers, args.seed)
+    if args.replay is not None:
+        replay(args.replay, args.root, args.storage, args.workers)
+    else:
+        download(args.root, args.human, args.per_generator, args.caps_per_generator,
+                 args.workers, args.seed, args.storage)
 
 
 if __name__ == "__main__":

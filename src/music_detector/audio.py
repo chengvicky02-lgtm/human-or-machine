@@ -1,7 +1,6 @@
 """Consistent clips, standards-based perturbations and model-specific features."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
-from io import BytesIO
 import json
 from pathlib import Path
 import subprocess

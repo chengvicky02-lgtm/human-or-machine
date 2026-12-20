@@ -13,7 +13,7 @@ import torch
 from .audio import build_features, stable_rng
 from .data import file_digest, read_manifest
 from .metrics import aggregate, by_group, confidence_interval, metrics
-from .models import (ARCH, AST_ID, AST_REV, cached_embeddings, device_for, fit, initialize,
+from .models import (AST_ID, AST_REV, cached_embeddings, device_for, fit, initialize,
                      input_ast, join_labels, load_model, predict, save_model)
 
 CORE_PERTURBATIONS = [("mp3", x) for x in (320, 128, 64)] + [
@@ -94,16 +94,21 @@ def build_clean(frame, cache_path, cfg, models, ast_path, device):
     return cache, join_labels(cache, frame)
 
 
+def check_run_profile(manifest, out, cfg):
+    run_path = out / "run.json"
+    if run_path.exists():
+        record = json.loads(run_path.read_text(encoding="utf-8"))
+        if record["manifest_sha256"] != file_digest(manifest) or record["config"] != cfg:
+            raise ValueError("Output folder belongs to a different manifest or profile. Use a new --out folder.")
+
+
 def train_suite(manifest, out, cfg, models, device, ast_path, cache_path):
     frame = read_manifest(manifest)
     initialize(cfg["seed"])
     device = device_for(device)
     out.mkdir(parents=True, exist_ok=True)
     run = environment(manifest, cfg, device)
-    if (out / "run.json").exists():
-        previous = json.loads((out / "run.json").read_text())
-        if any(previous[key] != run[key] for key in ("manifest_sha256", "config")):
-            raise ValueError("Output folder belongs to a different manifest or profile. Use a new --out folder.")
+    check_run_profile(manifest, out, cfg)
     write_json(out / "run.json", run)
     write_csv(out / "dataset.csv", frame.drop(columns=["archive", "member", "file_path"], errors="ignore"))
     cache = build_features(frame, cache_path, cfg, need_ast=bool({"frozen_ast", "tuned_ast"} & set(models)))
@@ -157,6 +162,7 @@ def stratified_clip_budget(rows, available, budget, seed, key):
 
 
 def cross_suite(manifest, out, cfg, models, device, ast_path, cache_path):
+    check_run_profile(manifest, out, cfg)
     frame = read_manifest(manifest)
     initialize(cfg["seed"])
     device = device_for(device)
@@ -220,6 +226,7 @@ def cross_suite(manifest, out, cfg, models, device, ast_path, cache_path):
 
 
 def robustness_suite(manifest, out, cfg, models, device, ast_path, cache_path, full):
+    check_run_profile(manifest, out, cfg)
     frame = read_manifest(manifest)
     initialize(cfg["seed"])
     device = device_for(device)
@@ -255,6 +262,7 @@ def robustness_suite(manifest, out, cfg, models, device, ast_path, cache_path, f
 
 
 def augmentation_suite(manifest, out, cfg, device, cache_path):
+    check_run_profile(manifest, out, cfg)
     cfg = dict(cfg, patience=max(cfg["epochs"], cfg["patience"]))
     initialize(cfg["seed"])
     device = device_for(device)

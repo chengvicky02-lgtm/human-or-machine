@@ -1,0 +1,12 @@
+# Coding-agent development log
+
+This is a record of actions taken by OpenAI Codex in this workspace. The student's personal reflection and any separate experiences with other agents belong in the student's own report.
+
+| Milestone | Observed action or issue | Resolution and remaining work |
+| --- | --- | --- |
+| Environment audit | Workspace had no repository. The initial shell failed DNS lookups for PyPI, Hugging Face, and Zenodo. Windows CIM hardware queries were restricted. | Used network-enabled requests for public artifacts, checked the GPU with NVIDIA tooling, and validated a real Torch CUDA kernel on driver 591.97 with Torch 2.8.0+cu128. The workspace-local uv cache avoids the default cache write restriction. |
+| Source and reference verification | Primary SONICS and FakeMusicCaps ZIP indexes supported byte ranges. SONICS's human YouTube indexes and the MusicCaps metadata did not provide verified human audio for the run. | Selected FMA from the publisher's own archive. Logged this domain confound and retained per-track license metadata. Checked Proposal references against paper or repository pages. |
+| ZIP acquisition | The first file probe rejected the 260 MB uncompressed FMA metadata member. The next index review exposed the original generator directory name `MusicGen_medium`. | Raised the decompressed limit only for the known FMA metadata member and retained bounds on audio. Mapped the verified directory name. Audited 1,037 downloaded candidates after 3 Mustango entries went unfilled due to HTTP 429. |
+| Data validation | MP3 decoder warnings appeared on a portion of source files. One FMA file failed the predeclared checks before splitting. | Kept diagnostics in local logs, froze 1,036 tracks, and added byte and exact PCM duplicate checks and source-group separation. Near-duplicate fingerprinting remains unverified. |
+| Protocol testing | Ran the pytest suite for duplicate chains, label conflicts, cross-split source grouping, achieved SNR, centered crops and validation threshold selection. | Initial run passed 6 tests. The real-audio smoke run and the full run have independent output directories. |
+| AST compatibility | The official Transformers NumPy AST extraction path reported an empty mel-filter warning. CUDA produced a valid 768-channel AST embedding. | Kept the published 16 kHz extractor and an identical path for training and inference. Documented this warning as a detail of the installed feature extractor. |

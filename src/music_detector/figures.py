@@ -1,9 +1,5 @@
 """Produce report figures from saved measurements and real checkpoint inference."""
-import json
-from pathlib import Path
-
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import seaborn as sns
 from sklearn.metrics import roc_curve
@@ -27,6 +23,9 @@ def save(fig, out, name):
 
 
 def make_figures(manifest, run, cfg, cache_path, ast_path, device, with_umap):
+    from .experiments import check_run_profile
+
+    check_run_profile(manifest, run, cfg)
     sns.set_theme(style="whitegrid", context="paper", font_scale=1.15, palette=COLORS)
     folder = run / "figures"
     folder.mkdir(parents=True, exist_ok=True)
@@ -36,7 +35,7 @@ def make_figures(manifest, run, cfg, cache_path, ast_path, device, with_umap):
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
     sns.barplot(stats, x="generator", y="tracks", hue="split", errorbar=None, ax=axes[0])
     axes[0].tick_params(axis="x", rotation=35)
-    axes[0].set(xlabel="", ylabel="Independent tracks")
+    axes[0].set(xlabel="", ylabel="Original tracks")
     sns.boxplot(frame, x="dataset_source", y="duration", ax=axes[1], color=COLORS[2])
     axes[1].set(xlabel="", ylabel="Original duration (s)")
     save(fig, folder, "dataset_distribution")

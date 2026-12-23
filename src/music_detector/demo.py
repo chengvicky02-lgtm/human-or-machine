@@ -112,6 +112,9 @@ def timeline_plot(timeline, names):
 
 def make_app(checkpoint, ast_path, device):
     import gradio as gr
+
+    from .web_ui import build_app
+
     detector = LocalDetector(checkpoint, ast_path, device)
 
     def run(path, selected, compare):
@@ -123,29 +126,4 @@ def make_app(checkpoint, ast_path, device):
         table, timeline, mel = detector.infer(path, models)
         return table, spectrogram_plot(mel, timeline.start_seconds.iloc[0]), timeline_plot(timeline, models)
 
-    style = """
-    .gradio-container {max-width: 1050px !important}
-    #detector-title {border-bottom: 2px solid #5d467c; margin-bottom: .75rem}
-    """
-    theme = gr.themes.Soft(primary_hue="violet", secondary_hue="pink")
-    with gr.Blocks(title="Human or Machine?", theme=theme, css=style) as app:
-        gr.Markdown("# Human or Machine?", elem_id="detector-title")
-        with gr.Row():
-            source = gr.Audio(sources=["upload"], type="filepath", label="Upload and play audio")
-            with gr.Column():
-                chosen = gr.Dropdown(list(detector.available), value=next(iter(detector.available)),
-                                     label="Trained model")
-                compare = gr.Checkbox(label="Compare all available models", value=False)
-                analyze = gr.Button("Analyze audio", variant="primary")
-        table = gr.Dataframe(label="Track results", interactive=False)
-        with gr.Row():
-            spec = gr.Plot(label="Mel-spectrogram")
-            timeline = gr.Plot(label="Segment scores")
-        gr.Markdown(
-            "Scores are uncalibrated. The models may be unreliable on unfamiliar generators, "
-            "mixed human and AI recordings, and heavily edited music. Pilot training sources "
-            "differ by class. Diamond markers show the validation-matched windows used for the "
-            "track result. The timeline samples up to 60 additional windows."
-        )
-        analyze.click(run, [source, chosen, compare], [table, spec, timeline], api_name="analyze")
-    return app
+    return build_app(detector, run, Path.cwd())

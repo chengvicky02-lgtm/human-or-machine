@@ -34,6 +34,7 @@ def main():
     figures.add_argument("--umap", action="store_true")
     demo = subs.add_parser("demo")
     demo.add_argument("--port", type=int, default=7860)
+    demo.add_argument("--matched-out", type=Path, help="Directory containing the matched run and checkpoints")
     args = parser.parse_args()
     for variable in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
         os.environ[variable] = "1"
@@ -55,7 +56,7 @@ def main():
         audit(args.manifest, args.out, cfg, args.ast_path, args.device)
     elif args.command == "demo":
         from .demo import make_app
-        make_app(args.out / "checkpoints", args.ast_path, args.device).launch(
+        make_app(args.out / "checkpoints", args.ast_path, args.device, args.matched_out).launch(
             server_name="127.0.0.1", server_port=args.port, share=False, show_error=True)
     else:
         from .experiments import augmentation_suite, cross_suite, robustness_suite, train_suite

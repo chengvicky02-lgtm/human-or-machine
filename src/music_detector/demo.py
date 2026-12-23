@@ -1,6 +1,8 @@
 """Local interface using explicit, locally trained model checkpoints."""
 from functools import lru_cache
+from hashlib import file_digest
 import json
+import math
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -8,33 +10,68 @@ import numpy as np
 import pandas as pd
 
 from .audio import AST_RATE, NATIVE, load_audio, make_segments, mel_and_mfcc, padded, resample
-from .models import ASTDetector, ast_extractor, device_for, load_model, raw_predict
+from .matched_audio import TREATMENT, matched_windows
+from .models import ASTDetector, AST_ID, AST_REV, ast_extractor, device_for, load_model, raw_predict
+
+MODEL_FILES = {"mfcc": "mfcc.joblib", "cnn": "cnn.pt", "frozen_ast": "frozen_ast.joblib",
+               "tuned_ast": "tuned_ast.pt"}
 
 
 class LocalDetector:
-    def __init__(self, checkpoint, ast_path, device):
+    def __init__(self, checkpoint, ast_path, device, training="original"):
         self.checkpoint = Path(checkpoint)
         self.ast_path = ast_path
         self.device = device_for(device)
+        self.training = training
+        self.run = None
+        if training == "matched":
+            self.run = json.loads((self.checkpoint.parent / "run.json").read_text(encoding="utf-8"))
+            if (self.run["status"], self.run["train_audio"], self.run["treatment"]) != ("complete", "matched", TREATMENT):
+                raise ValueError("Matched Audio Training requires a complete run with the recorded codec treatment.")
+            if self.run["pretrained"] != {"id": AST_ID, "revision": AST_REV}:
+                raise ValueError("The matched run requires a different AST base.")
+        elif training != "original":
+            raise ValueError(f"Unknown training version: {training}")
         self.available = {}
-        for name in ("mfcc", "cnn", "frozen_ast", "tuned_ast"):
+        for name, weight in MODEL_FILES.items():
             descriptor = self.checkpoint / f"{name}.json"
             if descriptor.is_file():
                 info = json.loads(descriptor.read_text(encoding="utf-8"))
-                if (self.checkpoint / info["checkpoint"]).is_file():
+                if (info["model"] != name or info["checkpoint"] != weight
+                        or info.get("train_audio", "original") != training
+                        or not math.isfinite(info["threshold"]) or not 0 <= info["threshold"] <= 1):
+                    raise ValueError(f"Invalid {training} checkpoint descriptor: {descriptor}")
+                if self.run and (info["config"] != self.run["config"]
+                                 or info.get("threshold_data") != "matched validation only"
+                                 or ("ast" in name and info.get("ast_revision") != AST_REV)):
+                    raise ValueError(f"Matched checkpoint does not agree with its run: {descriptor}")
+                if (self.checkpoint / weight).is_file():
                     self.available[name] = info
+        if self.run and set(self.available) != set(self.run["models_completed"]):
+            raise FileNotFoundError(f"Missing matched checkpoints in {checkpoint}")
         if not self.available:
             raise FileNotFoundError(f"No trained audio checkpoints found in {checkpoint}")
 
-    @lru_cache(maxsize=4)
+    @lru_cache(maxsize=8)
     def estimator(self, name):
+        if "ast" in name:
+            self.verify_ast_base()
         return load_model(name, self.checkpoint, self.device, self.ast_path)
 
-    @lru_cache(maxsize=1)
+    @lru_cache(maxsize=2)
+    def verify_ast_base(self):
+        if self.run and self.ast_path:
+            local = Path(self.ast_path) / "model.safetensors"
+            if local.is_file():
+                with local.open("rb") as stream:
+                    if file_digest(stream, "sha256").hexdigest() != self.run["pretrained_weight_sha256"]:
+                        raise ValueError("Local AST base does not match the checkpoint recorded for Matched Audio Training.")
+
+    @lru_cache(maxsize=2)
     def frozen_encoder(self):
         return ASTDetector(self.ast_path).to(self.device).eval()
 
-    @lru_cache(maxsize=1)
+    @lru_cache(maxsize=2)
     def extractor(self):
         return ast_extractor(self.ast_path)
 
@@ -59,7 +96,10 @@ class LocalDetector:
             "end_seconds": [x[0] + len(x[1]) / NATIVE for x in segments],
             "used_for_classification": [x[0] in reference for x in segments],
         })
-        fixed = [padded(x[1], seconds * NATIVE) for x in segments]
+        samples = [window for _, window in segments]
+        if self.training == "matched":
+            samples = matched_windows(samples)
+        fixed = [padded(sample, seconds * NATIVE) for sample in samples]
         features = [mel_and_mfcc(sample) for sample in fixed]
         if any("ast" in name for name in names):
             extractor = self.extractor()
@@ -110,20 +150,24 @@ def timeline_plot(timeline, names):
     return fig
 
 
-def make_app(checkpoint, ast_path, device):
+def make_app(checkpoint, ast_path, device, matched_out=None):
     import gradio as gr
 
     from .web_ui import build_app
 
-    detector = LocalDetector(checkpoint, ast_path, device)
+    original = LocalDetector(checkpoint, ast_path, device)
+    detectors = {"original": original}
+    matched = Path(matched_out) if matched_out is not None else Path(checkpoint).parents[1] / "codec_matched_training_pilot"
+    if matched_out is not None or matched.exists():
+        detectors["matched"] = LocalDetector(matched / "checkpoints", ast_path, device, training="matched")
 
     def run(path, selected, compare):
         if path is None:
             raise gr.Error("Upload an MP3, WAV, or FLAC file.")
         if Path(path).suffix.lower() not in {".mp3", ".wav", ".flac"}:
             raise gr.Error("This demo accepts MP3, WAV, or FLAC.")
-        models = list(detector.available) if compare else [selected]
-        table, timeline, mel = detector.infer(path, models)
+        models = list(original.available) if compare else [selected]
+        table, timeline, mel = original.infer(path, models)
         return table, spectrogram_plot(mel, timeline.start_seconds.iloc[0]), timeline_plot(timeline, models)
 
-    return build_app(detector, run, Path.cwd())
+    return build_app(detectors, run, Path.cwd())

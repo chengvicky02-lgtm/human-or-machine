@@ -66,6 +66,32 @@ def model_list():
         f"<div><dt>{escape(name)}</dt><dd>{escape(detail)}</dd></div>" for name, detail in MODEL_INFO) + "</dl>"
 
 
+def codec_comparison(root):
+    results = "results/codec_matched_training_pilot"
+    comparison = csv_file(root, f"{results}/four_way_comparison.csv")
+    if comparison.empty:
+        return "<p>The saved four-way comparison CSV is unavailable.</p>"
+    panels = []
+    for train in ("original", "matched"):
+        for test in ("original", "matched"):
+            direction = f"{train.title()} → {test.title()}"
+            rows = comparison.loc[comparison.train_audio.eq(train) & comparison.test_audio.eq(test)]
+            table = study_table(
+                ["Model", "ROC-AUC", "F1", "FPR"],
+                [(DISPLAY[row.model], f"{row.roc_auc:.3f}", f"{row.f1:.3f}", f"{row.false_positive_rate:.3f}")
+                 for row in rows.itertuples(index=False)],
+                direction,
+            )
+            panels.append(f"<section><h3>{direction}</h3>{table}</section>")
+    return (
+        "<p>All four conditions use the same 207 held-out Pilot tracks. Each training version uses its own "
+        "validation threshold for both test conditions. FPR is the fraction of human tracks flagged as AI-generated.</p>"
+        '<div class="study-columns codec-comparison">' + "".join(panels) + "</div>"
+        "<p>Matched audio uses 16 kHz mono, a 7 kHz low-pass filter, and a 64 kbps MP3 round trip. "
+        "The treatment controls these properties while prior encoding history and dataset source remain confounded.</p>"
+    )
+
+
 def research_page(root):
     pilot = csv_file(root, "results/pilot/metrics/performance.csv")
     expanded = csv_file(root, "results/standard/metrics/performance.csv")
@@ -136,8 +162,10 @@ def research_page(root):
                             "The 1 s crop preserves the ranking while lowering scores below the operating threshold.")
 
     return ('<div class="study-page"><header class="study-heading"><h1>Research</h1>'
-            '<p>Saved track-level results for the Pilot and Expanded experiments.</p></header>'
-            f"{finding_grid}<div class='study-columns'>"
+            '<p>Saved track-level results for the Pilot, Expanded, and codec-matched experiments.</p></header>'
+            f"{finding_grid}"
+            + research_panel("Codec-matched training and test comparison", codec_comparison(root), "lavender")
+            + "<div class='study-columns'>"
             + research_panel("Dataset composition", composition, "pink")
             + research_panel("Model architectures", model_list(), "blue")
             + "</div>"

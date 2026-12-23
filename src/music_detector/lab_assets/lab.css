@@ -369,13 +369,13 @@ gradio-app { background: transparent !important; min-width: 0 !important; }
 .format-line span { color: #8532a0; }
 #model-options { align-items: end; gap: 10px; min-width: 0; }
 #model-options > .form { background: transparent !important; gap: 10px !important; }
-#model-select, #compare-models {
+#training-select, #model-select, #compare-models {
   min-width: 0 !important;
   color: var(--ink);
   font-size: .85rem;
 }
-#model-select label, #compare-models label { font-weight: 650; color: var(--ink); }
-#model-select label span { color: var(--ink); }
+#training-select label, #model-select label, #compare-models label { font-weight: 650; color: var(--ink); }
+#training-select label span, #model-select label span { color: var(--ink); }
 #compare-models { background: transparent; border: 0; }
 #compare-models label { padding: 6px 0; }
 #compare-models input { accent-color: #8834a0; }
@@ -601,6 +601,8 @@ gradio-app { background: transparent !important; min-width: 0 !important; }
 .study-table th, .study-table td { padding: 6px 7px; border-bottom: 1px solid #e4d7e5; font-size: .84rem; }
 .study-table th { vertical-align: bottom; background: #f4e8f6; font-weight: 740; }
 .study-table + p { margin-top: 11px; }
+.codec-comparison { margin-block: 12px; }
+.codec-comparison h3 { margin: 0 0 6px; font: 700 .85rem var(--mono); }
 .study-definitions { margin: 0; display: grid; gap: 10px; }
 .study-definitions dt { font-weight: 750; }
 .study-definitions dd { margin: 1px 0 0; font-size: .86rem; color: var(--muted); }

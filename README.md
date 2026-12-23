@@ -2,6 +2,8 @@
 
 This research project compares acoustic features, a small CNN, and pretrained audio representations for AI-generated music detection. It evaluates models on group-disjoint tracks, held-out generators, and audio processed with common playback and editing transformations.
 
+Start with [final report materials](FINAL_REPORT_MATERIALS.md), the [technical walkthrough](docs/PROJECT_WALKTHROUGH.md), and the [experiment audit](docs/EXPERIMENT_AUDIT.md). The submission ZIP includes historical results and project-trained checkpoints. Those artifacts live in ignored directories, so a Git-only checkout needs the submission artifacts or a deliberate reproduction run. The ZIP includes Git history with neutralized personal author metadata. Historical run IDs map to the shipped commits in `docs/SUBMISSION_HISTORY_MAP.csv`.
+
 ## Install
 
 Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/) are required. FFmpeg for the MP3 robustness experiment ships with the Python environment. Run from the repository root.
@@ -10,49 +12,76 @@ Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/) are required. FFmpeg fo
 uv sync --locked --extra cuda --extra demo
 ~~~
 
-Use the [CUDA 12.8 PyTorch profile](https://pytorch.org/blog/pytorch-2-7/) for compatible NVIDIA drivers on Windows or Linux. For CPU or Apple MPS, replace `--extra cuda` with `--extra cpu` in the commands below. Detection selects CUDA, MPS, or CPU after testing availability. To force a backend, supply `--device cpu` before the subcommand.
+Use the PyTorch 2.8.0 CUDA 12.8 profile for compatible NVIDIA drivers on Windows or Linux. For CPU or Apple MPS, replace `--extra cuda` with `--extra cpu` in the commands below. Detection selects CUDA, MPS, or CPU after testing availability. To force a backend, supply `--device cpu` before the subcommand.
 
 ## Acquire and validate
 
 ~~~powershell
-uv run --locked --extra cuda --extra demo python -m music_detector.acquire --human 520 --per-generator 200 --caps-per-generator 24 --workers 8
+uv run --locked --extra cuda --extra demo python -m music_detector.acquire --replay manifests/pilot_selection.csv
 uv run --locked --extra cuda --extra demo music-detector prepare data/research/inventory.csv
 uv run --locked --extra cuda --extra demo music-detector validate
 uv run --locked --extra cuda --extra demo pytest -q
 uv run --locked --extra cuda --extra demo music-detector --out results/verification smoke
 ~~~
 
-The first command uses HTTP byte ranges for selected ZIP members. Its seed, quotas and successful files are recorded in the local inventory. The inventory and trained outputs are locally available after the delivered run. See the [dataset card](docs/dataset_card.md) for primary sources and interpretation. Keep the raw data local. The smoke command runs one epoch on at most three real tracks per generator per split and writes its artifacts separately.
+The first command uses HTTP byte ranges for selected ZIP members and checks every file against the saved selection receipt. This is the exact data acquisition route. Keep the raw data local. The last command is an optional training smoke test and writes separate artifacts. See the [dataset card](docs/dataset_card.md) for provenance. A historical archive can fail or rate-limit requests. Exact replay requires the recorded members to be accessible.
 
-For the exact pilot selection, replace the first command with the following. Each file is checked against the published selection receipt before preparing the split.
+## Reproduce training and evaluation in a separate checkout
 
-~~~powershell
-uv run --locked --extra cuda --extra demo python -m music_detector.acquire --replay manifests/pilot_selection.csv
-~~~
-
-## Train and evaluate
+The commands below write to the selected results directory. Run them in a separate checkout to retain the submission's historical files.
 
 ~~~powershell
 uv run --locked --extra cuda --extra demo music-detector train
-uv run --locked --extra cuda --extra demo music-detector cross
-uv run --locked --extra cuda --extra demo music-detector robustness --full
+uv run --locked --extra cuda --extra demo music-detector cross --models mfcc cnn frozen_ast tuned_ast
+uv run --locked --extra cuda --extra demo music-detector robustness --full --models mfcc cnn frozen_ast tuned_ast
 uv run --locked --extra cuda --extra demo music-detector augmentation
 uv run --locked --extra cuda --extra demo music-detector audit
 uv run --locked --extra cuda --extra demo music-detector figures --umap
-uv run --locked --extra cuda --extra demo music-detector demo
 ~~~
 
-The AST code uses one [pinned AudioSet AST checkpoint](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593/tree/f826b80d28226b62986cc218e5cec390b1096902). It loads the delivered local copy in `data/pretrained/ast` or downloads that revision from Hugging Face. The demo runs on [127.0.0.1:7860](http://127.0.0.1:7860/) and reads local trained checkpoints.
-
-`configs/pilot.toml` uses one central window per track during evaluation. Use `--config configs/standard.toml --out results/standard` before the subcommand for a longer two-window experiment. For a larger initial sample, for example, request 1,500 human tracks, 600 tracks per SONICS generator, and 60 per FakeMusicCaps generator. The archive servers can rate-limit large sampling runs. `--models` selects a subset for the train, cross, and robustness subcommands. Use the same profile and manifest for comparisons in one output directory.
-
-The delivered expanded run uses the exact 2,997-file selection in `manifests/standard_selection.csv`.
+The Pilot uses one central window per track. The Expanded profile uses up to two nonoverlapping windows. Its recorded cross-generator experiment covers MFCC and Frozen AST. The training command fits all five models in each profile.
 
 ~~~powershell
 uv run --locked --extra cuda --extra demo python -m music_detector.acquire --replay manifests/standard_selection.csv --root data/standard --storage data/research
 uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard prepare data/standard/inventory.csv
+uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard validate
 uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard train
+uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard cross --models mfcc frozen_ast
+uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard audit
+uv run --locked --extra cuda --extra demo music-detector --config configs/standard.toml --manifest data/standard/manifest.csv --out results/standard figures --umap
 uv run --locked --extra cuda --extra demo python scripts/check_musiccaps_captions.py data/research/manifest.csv data/standard/manifest.csv
+~~~
+
+## Model weights and Gradio
+
+The final submission archive carries project-trained weights and validation thresholds in `results/pilot/checkpoints`, `results/standard/checkpoints`, and `results/codec_matched_training_pilot/checkpoints`. A Git-only checkout can restore these artifacts from the ZIP. The AST code loads `model.safetensors`, `config.json`, and `preprocessor_config.json` from `data/pretrained/ast` or the directory passed to `--ast-path`. If the weights are absent, it fetches the [pinned AudioSet checkpoint](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593/tree/f826b80d28226b62986cc218e5cec390b1096902). The archive carries the two AST config files. Both fine-tuned AST weights are overlays on that base.
+
+~~~powershell
+uv run --locked --extra cuda --extra demo python -m music_detector.cli demo
+uv run --locked --extra cpu --extra demo python -m music_detector.cli --device cpu demo
+~~~
+
+Gradio binds to [127.0.0.1:7860](http://127.0.0.1:7860/). **Matched Audio Training · Frozen AST + Logistic Regression** is the default when the matched run is present. Both training versions have MFCC + Logistic Regression, Log-Mel CNN, Frozen AST + Logistic Regression, and Fine-tuned AST. Compare mode uses all available models in the selected version.
+
+- **Original Training** uses the original Pilot pipeline and each descriptor’s validation threshold. Pass `--out results/standard` before `demo` to use Expanded checkpoints for Original Training.
+- **Matched Audio Training** uses its own checkpoint and matched-validation threshold for every model. Each analysis window follows the recorded 16 kHz mono, 7 kHz low-pass, 64 kbps MP3 encode/decode chain and returns to the native 24 kHz feature pipeline before padding. AST then uses its 16 kHz input path. The default matched Frozen AST threshold is `0.4799314050351895`. Pass `demo --matched-out PATH` to set the matched run directory explicitly.
+
+Research reads the [four-way comparison CSV](results/codec_matched_training_pilot/four_way_comparison.csv) for both training versions crossed with both offline test conditions. Common audio handling controls some properties while source bias and earlier encoding history can persist. Models output AI-generation scores. The detector is a research prototype.
+
+For programmatic use, `/analyze_track` takes the upload, model ID, compare-all flag, and training version (`original` or `matched`). The legacy `/analyze` endpoint retains the original audio pipeline and its three arguments. To check the current workspace against the two corresponding archived prediction sets, restore the Pilot audio, start Gradio, and run:
+
+~~~powershell
+uv run --locked --extra cuda --extra demo python scripts/verify_deployment_consistency.py --out results/deployment_verification/local_parity.json
+~~~
+
+See the [saved deployment comparison](results/deployment_verification/gradio_parity.json) and [current screenshots](docs/demo_screenshots/).
+
+## Optional paired codec sensitivity replay
+
+The final delivery ran a combined 16 kHz mono, 7 kHz low-pass, and 64 kbps MP3 treatment on the same 207 Pilot test tracks using the four saved audio models. Saved clean predictions provided the paired baseline. This script requires the replayed local data, saved Pilot artifacts, and local pinned AST base weights. Recorded performance uses CUDA bfloat16. Choose a new output path when intentionally repeating this optional experiment.
+
+~~~powershell
+uv run --locked --extra cuda --extra demo python scripts/evaluate_codec_sensitivity.py --out results/codec_sensitivity_replay
 ~~~
 
 ## Evaluation protocol
@@ -66,4 +95,4 @@ uv run --locked --extra cuda --extra demo python scripts/check_musiccaps_caption
 
 ## Local outputs
 
-`results/pilot` includes checkpoints, metrics as CSV and JSON, predictions, environment and configuration records, and figures in PNG and PDF. `data/research` contains the exact manifest, acquisition report, and decode failures. Feature caches remain in `data/features`. See [experiment findings](docs/findings.md), [model card](docs/model_card.md), [coding-agent log](docs/agent_log.md), and [prior work](docs/research_notes.md) for interpretation.
+`results/pilot` and `results/standard` include checkpoints, metrics, predictions, environment and configuration records, and figures. `data/research` and `data/standard` contain the exact manifests and acquisition metadata. The archive includes an allowlisted copy of those non-audio artifacts. Derived evidence and source links are indexed in [final report materials](FINAL_REPORT_MATERIALS.md).

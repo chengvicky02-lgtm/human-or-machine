@@ -146,7 +146,7 @@ def mel_image(mel, first, total, end):
             "image": f"data:image/png;base64,{encoded}"}
 
 
-def result_html(records, selected):
+def result_html(records, selected, training):
     active = next(record for record in records if record["id"] == selected)
     score = active["score"]
     threshold = active["threshold"]
@@ -168,7 +168,7 @@ def result_html(records, selected):
                   '<p>Select a model to inspect its score and threshold.</p>' + "".join(rows) + "</section>"
                   if len(rows) > 1 else "")
     return f"""
-<div class="score-result" data-selected="{selected}" data-records="{json_attribute(records)}">
+<div class="score-result" data-training="{training}" data-selected="{selected}" data-records="{json_attribute(records)}">
   <div class="score-readout" aria-live="polite">
     <span class="score-caption">AI-generation score</span>
     <div class="score-main"><strong class="score-number">{score:.3f}</strong>
@@ -179,6 +179,7 @@ def result_html(records, selected):
     <dl class="score-details">
       <div><dt>Model</dt><dd data-model-name>{escape(active["name"])}</dd></div>
       <div><dt>Validation threshold</dt><dd data-threshold>{threshold:.6f}</dd></div>
+      <div><dt>Training version</dt><dd>{TRAINING_LABELS[training]}</dd></div>
     </dl>
     <p class="score-note">A research score. It is not a calibrated probability.</p>
   </div>
@@ -193,10 +194,30 @@ def unavailable(message):
 EMPTY_WAVE = unavailable("Upload a track to see its waveform.")
 EMPTY_MEL = unavailable("Analyze a track to see its log-Mel spectrogram.")
 EMPTY_TIMELINE = unavailable("Analyze a track to see scores over time.")
+TRAINING_LABELS = {"original": "Original Training", "matched": "Matched Audio Training"}
+TRAINING_DETAILS = {
+    "original": '<p class="format-line">Original audio pipeline</p>',
+    "matched": '<p class="format-line">16 kHz mono · 7 kHz low-pass · 64 kbps MP3 round trip</p>',
+}
 
 
-def build_app(detector, legacy_predict, root):
+def build_app(detectors, legacy_predict, root):
     import gradio as gr
+
+    start_version = "matched" if "matched" in detectors else "original"
+
+    def model_choices(training):
+        return [(SHORT_LABELS[name], name) for name in detectors[training].available]
+
+    def default_model(training):
+        models = detectors[training].available
+        return "frozen_ast" if training == "matched" and "frozen_ast" in models else next(iter(models))
+
+    def change_training(training, model):
+        available = detectors[training].available
+        return (gr.update(choices=model_choices(training),
+                          value=model if model in available else default_model(training)),
+                TRAINING_DETAILS[training], EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE, status_line())
 
     def preview(path):
         if not path:
@@ -212,12 +233,14 @@ def build_app(detector, legacy_predict, root):
                      f'<span>{minutes:02d}:{tenths/10:04.1f} · {info.samplerate/1000:g} kHz</span></div>')
         return file_meta, waveform, EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE, status_line(), gr.update(interactive=True)
 
-    def analyze_audio(path, chosen, compare):
-        # The legacy API and the visible workspace both call the same detector.
+    def analyze_audio(path, chosen, compare, training):
         yield (EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE, status_line("Analyzing track…", "busy"),
-               gr.update(interactive=False), gr.update(interactive=False))
+               *(gr.update(interactive=False) for _ in range(5)))
         try:
             info = inspect_audio(path)
+            detector = detectors.get(training)
+            if detector is None:
+                raise UploadError("Select an available training version.")
             if chosen not in detector.available:
                 raise UploadError("Select an available model.")
             names = list(detector.available) if compare else [chosen]
@@ -237,16 +260,15 @@ def build_app(detector, legacy_predict, root):
             spec += f'<p class="chart-key">{first:.2f}–{end:.2f} s · First displayed window · Log power</p>'
             scores = chart_markup("timeline", "Segment AI-generation scores with validation threshold",
                                   {"duration": info.duration, "windows": windows, "series": series, "active": chosen})
-            result = (result_html(records, chosen), spec, scores, status_line("Analysis complete."))
+            result = (result_html(records, chosen, training), spec, scores, status_line("Analysis complete."))
         except UploadError as exc:
             result = (EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE, status_line(str(exc), "error"))
         except Exception:
             logging.exception("Audio analysis failed")
             result = (EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE,
                       status_line("Analysis could not finish. Try another audio file or select one model.", "error"))
-        yield (*result, gr.update(interactive=True), gr.update(interactive=True))
+        yield (*result, *(gr.update(interactive=True) for _ in range(5)))
 
-    initial = next(iter(detector.available))
     html_block = partial(gr.HTML, padding=False, container=False)
     theme = gr.themes.Base(font=["Segoe UI", "Arial", "sans-serif"], font_mono=["Consolas", "monospace"])
     with gr.Blocks(title="Human or Machine?", theme=theme,
@@ -267,10 +289,15 @@ def build_app(detector, legacy_predict, root):
                                                   waveform_color="#97BAC9", waveform_progress_color="#852f9e"))
                             metadata = html_block("", elem_id="file-details")
                             html_block('<p class="format-line">MP3 <span>·</span> WAV <span>·</span> FLAC</p>')
+                            html_block('<p class="field-caption">Training version</p>')
+                            version = gr.Dropdown([(TRAINING_LABELS[key], key) for key in detectors],
+                                                  value=start_version, label="Training version",
+                                                  container=False, elem_id="training-select")
+                            treatment = html_block(TRAINING_DETAILS[start_version])
                             html_block('<p class="field-caption">Classification model</p>')
                             with gr.Row(elem_id="model-options"):
-                                selected = gr.Dropdown([(SHORT_LABELS[name], name) for name in detector.available],
-                                                       value=initial, label="Model", container=False, scale=3,
+                                selected = gr.Dropdown(model_choices(start_version),
+                                                       value=default_model(start_version), label="Model", container=False, scale=3,
                                                        min_width=0, elem_id="model-select")
                                 compare = gr.Checkbox(label="Compare all models", value=False, container=False,
                                                       scale=2, min_width=0, elem_id="compare-models")
@@ -301,13 +328,17 @@ def build_app(detector, legacy_predict, root):
 
         source.change(preview, source, [metadata, waveform, summary, spectrogram, timeline_chart, status, analyze],
                       show_progress="hidden", api_name="inspect_track")
-        analyze.click(analyze_audio, [source, selected, compare],
-                      [summary, spectrogram, timeline_chart, status, analyze, source],
+        version.change(change_training, [version, selected],
+                       [selected, treatment, summary, spectrogram, timeline_chart, status],
+                       show_progress="hidden", api_name=False)
+        analyze.click(analyze_audio, [source, selected, compare, version],
+                      [summary, spectrogram, timeline_chart, status, analyze, source, version, selected, compare],
                       show_progress="hidden", api_name="analyze_track")
 
         # Keep the original interface contract for gradio_client users.
         previous_button = gr.Button(visible=False)
-        previous_model = gr.Dropdown(list(detector.available), value=initial, label="Trained model", visible=False)
+        previous_model = gr.Dropdown(list(detectors["original"].available), value=default_model("original"),
+                                     label="Trained model", visible=False)
         previous_compare = gr.Checkbox(label="Compare all available models", visible=False)
         previous_button.click(
             legacy_predict, [source, previous_model, previous_compare],

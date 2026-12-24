@@ -1,4 +1,4 @@
-# Pilot dataset card
+# Dataset card
 
 The pilot uses 1,036 original audio files. There are 519 human FMA tracks, 200 SONICS Suno tracks, 200 SONICS Udio tracks, and 117 FakeMusicCaps clips. Training has 621 tracks, validation has 208, and test has 207. The five FakeMusicCaps generators have only four or five clips each in the test partition. Their ROC-AUC values are exploratory and F1 depends on the positive prevalence against the common human panel.
 
@@ -12,7 +12,7 @@ The primary SONICS release exposed a real-song CSV with YouTube IDs and provided
 
 The local manifest preserves dataset source and generator, source-group ID, sample and track IDs, path, class, sample rate, duration, container format and estimated container bitrate, channel count, available genre and language, split and exact checksums. SHA-256 is applied to original bytes and decoded float32 PCM with sample rate and channels. A subset of MP3 members emitted decoder warnings even though the archive CRC and decoded sample checks passed. Container durations for some MP3s may reflect header estimates. The manifest records the decoder's duration for reproducibility. No acoustic near-duplicate or cover-song matching was applied.
 
-The expanded selection acquired all 3,000 requested files. Three FMA members failed the same decoding check, leaving 1,497 human and 1,500 AI tracks, with 1,799 tracks in training, 599 in validation, and 599 in test. This profile yielded 5,694 clips because the 300 FakeMusicCaps files were too short for two non-overlapping windows. It reused the same sources and some of the pilot's archive members.
+The expanded selection acquired all 3,000 requested files. Three FMA members failed the same decoding check, leaving 1,497 human and 1,500 AI tracks, with 1,799 tracks in training, 599 in validation, and 599 in test. This profile yielded 5,694 clips because the 300 FakeMusicCaps files were too short for two non-overlapping windows. It reused the same sources and all 1,036 Pilot tracks. The two splits were constructed separately. Of the 207 Pilot test tracks, 119 entered Expanded training. Each model is evaluated only within its own split. The two studies cannot serve as independent replications.
 
 An exact-caption audit joined all 117 pilot and 300 expanded FakeMusicCaps samples to [Google's pinned MusicCaps caption index](https://huggingface.co/datasets/google/MusicCaps/tree/0a51889b340037bb75a9a0858af2e4ece21f7f89). It found zero exact normalized caption clusters crossing splits in either manifest and zero exact captions shared by distinct source IDs in either selection. Source caption text remains in the ignored upstream data directory.
 

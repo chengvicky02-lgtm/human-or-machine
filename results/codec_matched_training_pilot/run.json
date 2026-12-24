@@ -1,0 +1,73 @@
+{
+  "config": {
+    "seed": 42,
+    "clips_per_track": 1,
+    "segment_seconds": 10,
+    "workers": 4,
+    "epochs": 8,
+    "ast_epochs": 4,
+    "patience": 2,
+    "train_batch": 32,
+    "ast_batch": 3,
+    "ast_unfreeze": 1,
+    "bootstrap": 500
+  },
+  "manifest_sha256": "5fd1f1b982089521e3978bcc70e66c4ad5c1902f18aa0b6ca79c02dff739ceae",
+  "python": "3.13.13",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "device": "cuda",
+  "device_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "cuda_version": "12.8",
+  "git_commit": "b4325db72cc8cefbd80097035994132e72365eba",
+  "git_dirty": true,
+  "pretrained": {
+    "id": "MIT/ast-finetuned-audioset-10-10-0.4593",
+    "revision": "f826b80d28226b62986cc218e5cec390b1096902"
+  },
+  "versions": {
+    "torch": "2.8.0+cu128",
+    "transformers": "4.57.6",
+    "librosa": "0.11.0",
+    "numpy": "2.5.5",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.8.0",
+    "soundfile": "0.14.0"
+  },
+  "status": "complete",
+  "models_requested": [
+    "mfcc",
+    "cnn",
+    "frozen_ast",
+    "tuned_ast"
+  ],
+  "models_completed": [
+    "mfcc",
+    "cnn",
+    "frozen_ast",
+    "tuned_ast"
+  ],
+  "train_audio": "matched",
+  "split_counts": {
+    "test": {
+      "human": 104,
+      "ai": 103
+    },
+    "train": {
+      "human": 311,
+      "ai": 310
+    },
+    "validation": {
+      "human": 104,
+      "ai": 104
+    }
+  },
+  "source_run_git_commit": "9188c15f758f2d4c2b34d3583d090ed303a51c9a",
+  "treatment": "mono16k_lowpass7k_mp3_64kbps",
+  "treatment_script_sha256": "ba5fbb94a01a5d77568cb5f6e80966d41606d5e5d827fe67d8d9fd613b7aeb2e",
+  "ffmpeg": "ffmpeg version 7.1-essentials_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers",
+  "retraining_script_sha256": "8f2eebdde1e0aac48a58378f166cc365b58f48f7398e4e42d72f20b353fe81db",
+  "original_test_cache_key": "d56cae205ecc7505479ccf06",
+  "pretrained_weight_sha256": "ae0c1e2ad4e1381d851fa9bf298ba13ebc9c5a914cdee2dbe427a6583869924d",
+  "threshold_rule": "Max matched-validation track F1; ties go to the highest threshold",
+  "elapsed_seconds": 177.91
+}

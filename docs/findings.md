@@ -64,3 +64,27 @@ The 2,997-track run produced 5,694 ten-second clips and a 599-track test set. It
 | Final-block-tuned AST | 0.986 | 0.977–0.993 | 0.946 | 0.947 | 15 / 17 |
 
 Expanded AST tuning took 514.5 seconds over eight epochs, with the epoch-seven checkpoint selected on validation. Its ROC-AUC was close to the frozen AST and its fixed-threshold F1 was slightly lower. The metadata control still classified every test track correctly. The added volume gives more test coverage within the same source design. The full four-model perturbation and matched augmentation evaluations use the 1,036-track pilot. The expanded cross-generator CSV covers MFCC and frozen AST.
+
+## What matching changes
+
+The matched study reused the Pilot splits. For the same 104 human tracks under matched test conditions, retraining reduced false positives from 103 to 69 for MFCC, 103 to 43 for CNN, 42 to 7 for Frozen AST and 40 to 11 for tuned AST. Frozen AST also missed 14 generated tracks after retraining, up from three. That trade-off matters when a false accusation is costly.
+
+[Source treatment](../results/codec_sensitivity_pilot/protocol.json) · [Retraining record](../results/codec_matched_training_pilot/run.json) · [All four comparisons](../results/codec_matched_training_pilot/four_way_comparison.csv)
+
+![Raw error counts across all sixteen model and condition pairs](../results/codec_matched_training_pilot/figures/four_way_confusion_matrices.png)
+
+## Reading the operating points
+
+The Expanded transfer curves show how a decision threshold can place two strong rankings at very different recalls. The threshold is selected on the seen generator. The human panel stays fixed across directions.
+
+![Expanded Frozen AST ROC curves and validation operating points](figures/expanded_frozen_ast_roc.png)
+
+[Expanded cross-generator table](../results/standard/metrics/cross_generator.csv) · [Pilot cross-generator table](../results/pilot/metrics/cross_generator.csv)
+
+## Robustness and data composition
+
+![Pilot performance under additive noise](figures/pilot-robustness-noise.png)
+
+[Duration](figures/pilot-robustness-duration.png) · [MP3 bitrate](figures/pilot-robustness-mp3.png) · [Pitch](figures/pilot-robustness-pitch.png) · [Time stretch](figures/pilot-robustness-stretch.png) · [Augmentation](../results/pilot/metrics/augmentation.csv)
+
+[Expanded composition](figures/expanded-dataset-distribution.png) · [Expanded performance](figures/expanded-model-performance.png) · [Pilot composition](figures/pilot-dataset-distribution.png) · [Pilot performance](figures/pilot-model-performance.png) · [Paired sensitivity](figures/pilot-codec-sensitivity.png)

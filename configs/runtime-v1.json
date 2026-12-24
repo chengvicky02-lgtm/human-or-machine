@@ -1,0 +1,16 @@
+{
+  "archive": "human-or-machine-runtime-v1.zip",
+  "size": 53569521,
+  "sha256": "36f2f8f187e3c71cc9f0597ba9bf594c46e2f55c7a486a05a6db75512457acd9",
+  "files": {
+    "results/pilot/checkpoints/cnn.pt": "2c3012692ea6bf1cdf70da68d1807e2c34e3e361d2a15df003bbdbd5221c821e",
+    "results/pilot/checkpoints/mfcc.joblib": "6282bb79fa74e2f43732d24d8730268da9f909cb007095d50dc52c6e30abaae3",
+    "results/pilot/checkpoints/frozen_ast.joblib": "cb01138f46948943df0e885bad8ba9fefd91f4e0be66e2e36897597d6562cdb0",
+    "results/pilot/checkpoints/tuned_ast.pt": "730aa2d0cc770ddf9d70a59a0438b94324e73f9b715bdd7262ebfa935ff09076",
+    "results/codec_matched_training_pilot/checkpoints/cnn.pt": "fc5d9877696330bb6920b09c9835597013af461c9ffb560f9c74b7f73e842b4b",
+    "results/codec_matched_training_pilot/checkpoints/mfcc.joblib": "e837e5b7f131e7785f2f4ceeb970357336c7706e8dec8a8dbe8454149d1a03cb",
+    "results/codec_matched_training_pilot/checkpoints/frozen_ast.joblib": "93850ed245adb8f49f71d1807110a70b11c1f65e4c97aee89cc67065c7573d6e",
+    "results/codec_matched_training_pilot/checkpoints/tuned_ast.pt": "6160bb1f094883e98e9293a8d5061fac804ece6ad1029e595d168e84d1ff354b",
+    "docs/third_party/AST-LICENSE.txt": "3b8967711439804577c6022cc9c9cc18c9e5312bf1ac3fc6e448784793df2bdc"
+  }
+}

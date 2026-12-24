@@ -1,0 +1,23 @@
+{
+  "model": "frozen_ast",
+  "threshold": 0.5539069927648576,
+  "checkpoint": "frozen_ast.joblib",
+  "config": {
+    "seed": 42,
+    "clips_per_track": 1,
+    "segment_seconds": 10,
+    "workers": 4,
+    "epochs": 8,
+    "ast_epochs": 4,
+    "patience": 2,
+    "train_batch": 32,
+    "ast_batch": 3,
+    "ast_unfreeze": 1,
+    "bootstrap": 500
+  },
+  "ast_revision": "f826b80d28226b62986cc218e5cec390b1096902",
+  "training_seconds": 0.04599809995852411,
+  "selected_c": 0.1,
+  "validation_ap": 0.9886238384582821,
+  "trainable_parameters": 769
+}

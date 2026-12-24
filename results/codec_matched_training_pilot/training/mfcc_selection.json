@@ -1,0 +1,12 @@
+{
+  "candidate_c": [
+    0.01,
+    0.1,
+    1.0,
+    10.0
+  ],
+  "training_seconds": 0.037655699998140335,
+  "selected_c": 10.0,
+  "validation_ap": 0.735656702208979,
+  "trainable_parameters": 53
+}

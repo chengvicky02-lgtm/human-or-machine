@@ -1,0 +1,30 @@
+[
+  {
+    "format": "mp3",
+    "models": [
+      "mfcc",
+      "cnn",
+      "frozen_ast",
+      "tuned_ast"
+    ],
+    "spectrogram": true,
+    "timeline": true,
+    "held_out_score_parity_all_models": true
+  },
+  {
+    "format": "wav",
+    "models": [
+      "cnn"
+    ],
+    "spectrogram": true,
+    "timeline": true
+  },
+  {
+    "format": "flac",
+    "models": [
+      "cnn"
+    ],
+    "spectrogram": true,
+    "timeline": true
+  }
+]

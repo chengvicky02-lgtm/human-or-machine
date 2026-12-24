@@ -1,0 +1,30 @@
+{
+  "manifest_sha256": "5fd1f1b982089521e3978bcc70e66c4ad5c1902f18aa0b6ca79c02dff739ceae",
+  "clean_run_git_commit": "9188c15f758f2d4c2b34d3583d090ed303a51c9a",
+  "scope": "Saved Pilot test split; existing audio-only checkpoints and original validation thresholds",
+  "human": 104,
+  "ai": 103,
+  "models": [
+    "mfcc",
+    "cnn",
+    "frozen_ast",
+    "tuned_ast"
+  ],
+  "clean_predictions": "Saved baseline, not re-inferred",
+  "matched_filter_rate_hz": 16000,
+  "matched_fir_cutoff_hz": 7000,
+  "matched_fir_window": "Kaiser beta=8.6",
+  "matched_fir_taps": 321,
+  "matched_channels": 1,
+  "matched_mp3_bitrate_kbps": 64,
+  "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "torch": "2.8.0+cu128",
+  "ffmpeg": "ffmpeg version 7.1-essentials_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers",
+  "pretrained": {
+    "id": "MIT/ast-finetuned-audioset-10-10-0.4593",
+    "revision": "f826b80d28226b62986cc218e5cec390b1096902"
+  },
+  "script_sha256": "ba5fbb94a01a5d77568cb5f6e80966d41606d5e5d827fe67d8d9fd613b7aeb2e",
+  "elapsed_seconds": 33.67,
+  "limit": "Common re-encoding cannot undo original encoding history or make the data sources independent of class."
+}

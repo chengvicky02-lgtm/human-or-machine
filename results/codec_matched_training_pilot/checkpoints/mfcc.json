@@ -1,0 +1,25 @@
+{
+  "model": "mfcc",
+  "threshold": 0.20561827195654242,
+  "checkpoint": "mfcc.joblib",
+  "config": {
+    "seed": 42,
+    "clips_per_track": 1,
+    "segment_seconds": 10,
+    "workers": 4,
+    "epochs": 8,
+    "ast_epochs": 4,
+    "patience": 2,
+    "train_batch": 32,
+    "ast_batch": 3,
+    "ast_unfreeze": 1,
+    "bootstrap": 500
+  },
+  "train_audio": "matched",
+  "threshold_data": "matched validation only",
+  "ast_revision": null,
+  "training_seconds": 0.037655699998140335,
+  "selected_c": 10.0,
+  "validation_ap": 0.735656702208979,
+  "trainable_parameters": 53
+}

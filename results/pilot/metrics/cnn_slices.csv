@@ -1,0 +1,11 @@
+slice,value,n,positives,negatives,threshold,accuracy,precision,recall,f1,roc_auc,pr_auc,eer,false_positive_rate,false_negative_rate,tn,fp,fn,tp
+generator_vs_all_human,AudioLDM2,109,5,104,0.796875,1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,104,0,0,5
+generator_vs_all_human,MusicGen,108,4,104,0.796875,1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,104,0,0,4
+generator_vs_all_human,MusicLDM,109,5,104,0.796875,1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,104,0,0,5
+generator_vs_all_human,Mustango,108,4,104,0.796875,1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,104,0,0,4
+generator_vs_all_human,StableAudioOpen,109,5,104,0.796875,1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,104,0,0,5
+generator_vs_all_human,suno,144,40,104,0.796875,1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,104,0,0,40
+generator_vs_all_human,udio,144,40,104,0.796875,1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,104,0,0,40
+dataset_source,FMA,104,0,104,0.796875,1.0,0.0,0.0,0.0,,,,0.0,,104,0,0,0
+dataset_source,FakeMusicCaps,23,23,0,0.796875,1.0,1.0,1.0,1.0,,,,,0.0,0,0,0,23
+dataset_source,SONICS,80,80,0,0.796875,1.0,1.0,1.0,1.0,,,,,0.0,0,0,0,80

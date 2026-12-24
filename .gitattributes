@@ -1,0 +1,7 @@
+# Preserve measured script hashes and recorded tables on every platform.
+scripts/*.py text eol=lf
+docs/third_party/*.txt text eol=lf
+results/**/*.csv -text
+results/**/*.json -text
+*.png binary
+*.jpg binary

@@ -1,0 +1,18 @@
+{
+  "musiccaps_revision": "0a51889b340037bb75a9a0858af2e4ece21f7f89",
+  "musiccaps_metadata_sha256": "8cc109ac507b5e5aed8ea73a5c8f897a9d0793f7397427e000adf4c05f6021c7",
+  "runs": {
+    "pilot": {
+      "tracks_checked": 117,
+      "unmatched_tracks": 0,
+      "exact_caption_clusters_crossing_splits": 0,
+      "captions_shared_by_distinct_ids": 0
+    },
+    "standard": {
+      "tracks_checked": 300,
+      "unmatched_tracks": 0,
+      "exact_caption_clusters_crossing_splits": 0,
+      "captions_shared_by_distinct_ids": 0
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "model": "mfcc",
+  "threshold": 0.342223372587031,
+  "checkpoint": "mfcc.joblib",
+  "config": {
+    "seed": 42,
+    "clips_per_track": 1,
+    "segment_seconds": 10,
+    "workers": 4,
+    "epochs": 8,
+    "ast_epochs": 4,
+    "patience": 2,
+    "train_batch": 32,
+    "ast_batch": 3,
+    "ast_unfreeze": 1,
+    "bootstrap": 500
+  },
+  "ast_revision": null,
+  "training_seconds": 0.01676119997864589,
+  "selected_c": 0.01,
+  "validation_ap": 1.0,
+  "trainable_parameters": 53
+}

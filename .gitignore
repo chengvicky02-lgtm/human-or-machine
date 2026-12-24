@@ -9,3 +9,18 @@ results/
 .uv-cache/
 *.tmp
 *.part
+
+# Local data, release packaging and private working files
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.pt
+*.joblib
+*.safetensors
+*.zip
+*.bundle
+.env.*
+*.pem
+*.key
+*.log

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="617" height="28" viewBox="0 0 617 28" fill="#292430" text-anchor="middle" font-family="Verdana, sans-serif" font-size="13" font-weight="600">
+  <rect x="1" y="1" width="134" height="26" rx="5" fill="#e1c8f7"/>
+  <text x="68" y="19">Python 3.12–3.13</text>
+  <rect x="144" y="1" width="106" height="26" rx="5" fill="#f7d4ed"/>
+  <text x="197" y="19">PyTorch 2.8</text>
+  <rect x="259" y="1" width="150" height="26" rx="5" fill="#e1c8f7"/>
+  <text x="334" y="19">Transformers 4.57</text>
+  <rect x="418" y="1" width="100" height="26" rx="5" fill="#c4dce5"/>
+  <text x="468" y="19">Gradio 5.50</text>
+  <rect x="527" y="1" width="89" height="26" rx="5" fill="#ebe1d8"/>
+  <text x="571" y="19">uv locked</text>
+</svg>

@@ -1,0 +1,45 @@
+dataset_source,label,genre,tracks
+FMA,0,Electronic,243
+FMA,0,Experimental,314
+FMA,0,Folk,160
+FMA,0,Hip-Hop,115
+FMA,0,Instrumental,67
+FMA,0,International,154
+FMA,0,Pop,177
+FMA,0,Rock,267
+FakeMusicCaps,1,,300
+SONICS,1,,1149
+SONICS,1,baroque,1
+SONICS,1,blues,2
+SONICS,1,bollywood,2
+SONICS,1,c-pop,1
+SONICS,1,celtic,3
+SONICS,1,christian rock,2
+SONICS,1,country,2
+SONICS,1,crunk,1
+SONICS,1,dance,1
+SONICS,1,dancehall,2
+SONICS,1,disco,2
+SONICS,1,electronic,2
+SONICS,1,folk,2
+SONICS,1,funk,3
+SONICS,1,grunge,1
+SONICS,1,hard rock,1
+SONICS,1,heavy metal,1
+SONICS,1,hip hop,1
+SONICS,1,j-pop,1
+SONICS,1,k-pop,2
+SONICS,1,lounge,1
+SONICS,1,metal,1
+SONICS,1,metalcore,3
+SONICS,1,new age,1
+SONICS,1,opera,1
+SONICS,1,orchestral,2
+SONICS,1,pop,1
+SONICS,1,progressive metal,1
+SONICS,1,progressive rock,1
+SONICS,1,punk,1
+SONICS,1,r&b,1
+SONICS,1,rap,1
+SONICS,1,reggae,1
+SONICS,1,soul,2

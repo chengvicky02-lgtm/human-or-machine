@@ -13,6 +13,7 @@ from PIL import Image
 import soundfile as sf
 
 from .research_ui import about_page, research_page
+from .web_examples import load_examples
 
 ASSETS = Path(__file__).with_name("lab_assets")
 MODEL_LABELS = {
@@ -146,16 +147,30 @@ def mel_image(mel, first, total, end):
             "image": f"data:image/png;base64,{encoded}"}
 
 
-def result_html(records, selected, training):
+def model_record(name, score, threshold, classification):
+    return {"id": name, "name": MODEL_LABELS[name], "color": MODEL_COLORS[name],
+            "score": score, "threshold": threshold, "classification": classification}
+
+
+def result_html(records, selected, training, example=None, paired_scores=None):
     active = next(record for record in records if record["id"] == selected)
     score = active["score"]
     threshold = active["threshold"]
     rows = []
     for record in records:
         name = escape(record["name"])
+        pressed = str(record["id"] == selected).lower()
+        if paired_scores:
+            human_score, ai_score = paired_scores[record["id"]]
+            rows.append(
+                f'<button type="button" class="comparison-row paired-row" data-model="{record["id"]}" '
+                f'aria-pressed="{pressed}" aria-label="{name}: Human {human_score:.3f}, AI {ai_score:.3f}">'
+                f'<span>{name}</span><span class="compare-value">{human_score:.3f}</span>'
+                f'<span class="compare-value">{ai_score:.3f}</span></button>'
+            )
+            continue
         row_threshold = record["threshold"] * 100
         row_score = record["score"] * 100
-        pressed = str(record["id"] == selected).lower()
         rows.append(
             f'<button type="button" class="comparison-row" data-model="{record["id"]}" aria-pressed="{pressed}">'
             f'<span>{name}</span><span class="compare-value">{record["score"]:.3f}</span>'
@@ -164,12 +179,20 @@ def result_html(records, selected, training):
             f'<b style="--threshold:{row_threshold:.5f}%"></b></span></button>'
         )
     label_tone = "generated" if active["classification"] == "AI-generated" else "human"
-    comparison = ('<section class="comparison"><h3>Model comparison</h3>'
-                  '<p>Select a model to inspect its score and threshold.</p>' + "".join(rows) + "</section>"
-                  if len(rows) > 1 else "")
+    comparison = ""
+    if paired_scores:
+        comparison = ('<section class="comparison"><h3>Compare example scores</h3>'
+                      '<div class="paired-head"><span>Model</span><span>Human</span><span>AI</span></div>'
+                      + "".join(rows) + "</section>")
+    elif len(rows) > 1:
+        comparison = ('<section class="comparison"><h3>Model comparison</h3>'
+                      '<p>Select a model to inspect its score and threshold.</p>' + "".join(rows) + "</section>")
+    example_label = f'<p class="example-label">Example result · {escape(example)}</p>' if example else ""
+    example_hint = '<p>Upload a track to run your own analysis.</p>' if example else ""
     return f"""
 <div class="score-result" data-training="{training}" data-selected="{selected}" data-records="{json_attribute(records)}">
   <div class="score-readout" aria-live="polite">
+    {example_label}
     <span class="score-caption">AI-generation score</span>
     <div class="score-main"><strong class="score-number">{score:.3f}</strong>
       <span class="result-chip {label_tone}">{escape(active["classification"])}</span></div>
@@ -182,6 +205,7 @@ def result_html(records, selected, training):
       <div><dt>Training version</dt><dd>{TRAINING_LABELS[training]}</dd></div>
     </dl>
     <p class="score-note">A research score. It is not a calibrated probability.</p>
+    {example_hint}
   </div>
   {comparison}
 </div>"""
@@ -189,6 +213,13 @@ def result_html(records, selected, training):
 
 def unavailable(message):
     return f'<p class="plot-empty">{escape(message)}</p>'
+
+
+def segment_chart(records, chosen, duration, windows, scores_by_model):
+    series = [{"id": row["id"], "name": SHORT_LABELS[row["id"]], "color": row["color"],
+               "threshold": row["threshold"], "scores": scores_by_model[row["id"]]} for row in records]
+    return chart_markup("timeline", "Segment AI-generation scores with validation threshold",
+                        {"duration": duration, "windows": windows, "series": series, "active": chosen})
 
 
 EMPTY_WAVE = unavailable("Upload a track to see its waveform.")
@@ -199,12 +230,15 @@ TRAINING_DETAILS = {
     "original": '<p class="format-line">Original audio pipeline</p>',
     "matched": '<p class="format-line">16 kHz mono · 7 kHz low-pass · 64 kbps MP3 round trip</p>',
 }
+EXAMPLE_LABELS = {"human": "Human", "ai": "AI"}
 
 
 def build_app(detectors, legacy_predict, root):
     import gradio as gr
 
     start_version = "matched" if "matched" in detectors else "original"
+    examples = load_examples(root, detectors)
+    initial_example = next(iter(examples), None)
 
     def model_choices(training):
         return [(SHORT_LABELS[name], name) for name in detectors[training].available]
@@ -213,15 +247,67 @@ def build_app(detectors, legacy_predict, root):
         models = detectors[training].available
         return "frozen_ast" if training == "matched" and "frozen_ast" in models else next(iter(models))
 
-    def change_training(training, model):
-        available = detectors[training].available
-        return (gr.update(choices=model_choices(training),
-                          value=model if model in available else default_model(training)),
-                TRAINING_DETAILS[training], EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE, status_line())
+    def play_example(key):
+        if key not in examples:
+            return ""
+        clip = examples[key]
+        if not clip.audio:
+            return '<p class="example-source">Restore the Pilot test audio to listen to this example.</p>'
+        return (f'<p class="example-title">{escape(clip.title)}</p>'
+                f'<audio controls preload="metadata" aria-label="{EXAMPLE_LABELS[key]} example audio" src="{clip.audio}"></audio>'
+                f'<p class="example-source">{escape(clip.source)} · {clip.source_offset:.2f}–'
+                f'{clip.source_offset + clip.duration:.2f} s of source audio</p>')
 
-    def preview(path):
+    def example_view(training, model, key):
+        if key not in examples:
+            return EMPTY_SCORE, EMPTY_WAVE, EMPTY_MEL, EMPTY_TIMELINE
+        clip = examples[key]
+        archived = clip.results.get(training, {})
+        wave = (chart_markup("wave", "Example waveform by clip time", {"duration": clip.duration, "peaks": clip.peaks})
+                if clip.audio else EMPTY_WAVE)
+        if model not in archived:
+            return EMPTY_SCORE, wave, EMPTY_MEL, EMPTY_TIMELINE
+        records = [model_record(name, row["score"], row["threshold"], row["classification"])
+                   for name, row in archived.items()]
+        paired = None
+        if all(key in examples for key in EXAMPLE_LABELS):
+            human = examples["human"].results.get(training, {})
+            ai = examples["ai"].results.get(training, {})
+            if all(name in human and name in ai for name in archived):
+                paired = {name: (human[name]["score"], ai[name]["score"]) for name in archived}
+        summary = result_html(records, model, training, example=f"{EXAMPLE_LABELS[key]} · {clip.track_id}",
+                              paired_scores=paired)
+        if training not in clip.mel:
+            return summary, wave, EMPTY_MEL, EMPTY_TIMELINE
+        mel = chart_markup("mel", "Example log-Mel spectrogram by clip time",
+                           mel_image(clip.mel[training], 0, clip.duration, clip.duration))
+        mel += '<p class="chart-key">Model input · Time relative to listening excerpt</p>'
+        timeline = segment_chart(records, model, clip.duration, [[0, clip.duration, True]],
+                                 {row["id"]: [row["score"]] for row in records})
+        timeline += '<p class="chart-key">One evaluation window covers the full example clip.</p>'
+        return summary, wave, mel, timeline
+
+    def change_training(training, model, path, key):
+        available = detectors[training].available
+        chosen = model if model in available else default_model(training)
+        summary, wave, mel, timeline = (EMPTY_SCORE, gr.skip(), EMPTY_MEL, EMPTY_TIMELINE) if path else example_view(
+            training, chosen, key)
+        return (gr.update(choices=model_choices(training), value=chosen), TRAINING_DETAILS[training],
+                summary, wave, mel, timeline, status_line())
+
+    def change_model(training, model, path, key):
+        return (gr.skip(),) * 4 if path else example_view(training, model, key)
+
+    def change_example(key, training, model, path):
+        return (gr.skip(),) * 5 if path else (play_example(key), *example_view(training, model, key))
+
+    def show_example_player(path, key):
+        return gr.update(visible=bool(examples) and not path), "" if path else play_example(key)
+
+    def preview(path, training=start_version, chosen=None, key=initial_example):
         if not path:
-            return "", EMPTY_WAVE, EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE, status_line(), gr.update(interactive=False)
+            summary, wave, mel, timeline = example_view(training, chosen or default_model(training), key)
+            return "", wave, summary, mel, timeline, status_line(), gr.update(interactive=False)
         try:
             info = inspect_audio(path)
             waveform = chart_markup("wave", "Audio waveform by track time",
@@ -245,21 +331,17 @@ def build_app(detectors, legacy_predict, root):
                 raise UploadError("Select an available model.")
             names = list(detector.available) if compare else [chosen]
             table, timeline, mel = detector.infer(path, names)
-            records = []
-            for row in table.to_dict("records"):
-                name = row["Model"]
-                records.append({"id": name, "name": MODEL_LABELS[name], "color": MODEL_COLORS[name],
-                                "classification": row["Classification"], "score": row["AI-generation score"],
-                                "threshold": row["Validation threshold"]})
-            series = [{"id": row["id"], "name": SHORT_LABELS[row["id"]], "color": row["color"],
-                       "threshold": row["threshold"], "scores": timeline[row["id"]].tolist()} for row in records]
+            records = [
+                model_record(row["Model"], row["AI-generation score"], row["Validation threshold"], row["Classification"])
+                for row in table.to_dict("records")
+            ]
             windows = timeline[["start_seconds", "end_seconds", "used_for_classification"]].values.tolist()
             first, end, _ = windows[0]
             spec = chart_markup("mel", "Log-Mel power from the first displayed analysis window",
                                 mel_image(mel, first, info.duration, end))
             spec += f'<p class="chart-key">{first:.2f}–{end:.2f} s · First displayed window · Log power</p>'
-            scores = chart_markup("timeline", "Segment AI-generation scores with validation threshold",
-                                  {"duration": info.duration, "windows": windows, "series": series, "active": chosen})
+            scores = segment_chart(records, chosen, info.duration, windows,
+                                   {name: timeline[name].tolist() for name in names})
             result = (result_html(records, chosen, training), spec, scores, status_line("Analysis complete."))
         except UploadError as exc:
             result = (EMPTY_SCORE, EMPTY_MEL, EMPTY_TIMELINE, status_line(str(exc), "error"))
@@ -269,6 +351,8 @@ def build_app(detectors, legacy_predict, root):
                       status_line("Analysis could not finish. Try another audio file or select one model.", "error"))
         yield (*result, *(gr.update(interactive=True) for _ in range(5)))
 
+    initial_summary, initial_wave, initial_mel, initial_timeline = example_view(
+        start_version, default_model(start_version), initial_example)
     html_block = partial(gr.HTML, padding=False, container=False)
     theme = gr.themes.Base(font=["Segoe UI", "Arial", "sans-serif"], font_mono=["Consolas", "monospace"])
     with gr.Blocks(title="Human or Machine?", theme=theme,
@@ -282,6 +366,10 @@ def build_app(detectors, legacy_predict, root):
                     with gr.Column(scale=11, min_width=0, elem_id="import-panel", elem_classes=["lab-window"]):
                         html_block(window_title("Import audio", "pink", "♫"))
                         with gr.Group(elem_classes=["panel-content"]):
+                            example_choice = gr.Radio([(EXAMPLE_LABELS[key], key) for key in examples],
+                                                      value=initial_example, label="Listen to an example",
+                                                      container=False, visible=bool(examples), elem_id="example-choice")
+                            player = html_block(play_example(initial_example), elem_id="example-player")
                             source = gr.Audio(sources=["upload"], type="filepath", label="Upload and play audio",
                                               show_label=False, container=False, min_width=0,
                                               show_download_button=False, show_share_button=False,
@@ -306,19 +394,19 @@ def build_app(detectors, legacy_predict, root):
                     with gr.Column(scale=9, min_width=0, elem_id="result-panel", elem_classes=["lab-window"]):
                         html_block(window_title("Detection result", "blue", "▦"))
                         with gr.Group(elem_classes=["panel-content"]):
-                            summary = html_block(EMPTY_SCORE, elem_id="result-summary")
+                            summary = html_block(initial_summary, elem_id="result-summary")
 
                 html_block('<h2 class="section-title">Audio analysis</h2>')
                 with gr.Column(elem_id="analysis-workspace", elem_classes=["lab-window"]):
                     html_block(window_title("Track waveform", "cream", "∿"))
-                    waveform = html_block(EMPTY_WAVE, elem_classes=["lab-chart"])
+                    waveform = html_block(initial_wave, elem_classes=["lab-chart"])
                 with gr.Row(elem_id="analysis-grid"):
                     with gr.Column(min_width=0, elem_classes=["lab-window"]):
                         html_block(window_title("Log-Mel spectrogram", "lavender", "▥"))
-                        spectrogram = html_block(EMPTY_MEL, elem_classes=["lab-chart"])
+                        spectrogram = html_block(initial_mel, elem_classes=["lab-chart"])
                     with gr.Column(min_width=0, elem_classes=["lab-window"]):
                         html_block(window_title("Segment scores", "blue", "▤"))
-                        timeline_chart = html_block(EMPTY_TIMELINE, elem_classes=["lab-chart"])
+                        timeline_chart = html_block(initial_timeline, elem_classes=["lab-chart"])
                 html_block('<p class="scope-note">Research prototype. A detection result cannot establish who created a track.</p>')
 
             with gr.Tab("Research", id="research"):
@@ -326,11 +414,19 @@ def build_app(detectors, legacy_predict, root):
             with gr.Tab("About", id="about"):
                 html_block(about_page(root))
 
-        source.change(preview, source, [metadata, waveform, summary, spectrogram, timeline_chart, status, analyze],
-                      show_progress="hidden", api_name="inspect_track")
-        version.change(change_training, [version, selected],
-                       [selected, treatment, summary, spectrogram, timeline_chart, status],
+        views = [summary, waveform, spectrogram, timeline_chart]
+        upload_event = source.change(preview, [source, version, selected, example_choice],
+                                     [metadata, waveform, summary, spectrogram, timeline_chart, status, analyze],
+                                     show_progress="hidden", api_name="inspect_track")
+        upload_event.then(show_example_player, [source, example_choice], [example_choice, player],
+                          show_progress="hidden", api_name=False)
+        version.change(change_training, [version, selected, source, example_choice],
+                       [selected, treatment, *views, status],
                        show_progress="hidden", api_name=False)
+        selected.input(change_model, [version, selected, source, example_choice], views,
+                       show_progress="hidden", api_name=False)
+        example_choice.input(change_example, [example_choice, version, selected, source], [player, *views],
+                             show_progress="hidden", api_name=False)
         analyze.click(analyze_audio, [source, selected, compare, version],
                       [summary, spectrogram, timeline_chart, status, analyze, source, version, selected, compare],
                       show_progress="hidden", api_name="analyze_track")

@@ -63,6 +63,8 @@ uv run --locked --extra cpu --extra demo python -m music_detector.cli --device c
 
 Gradio binds to [127.0.0.1:7860](http://127.0.0.1:7860/). **Matched Audio Training · Frozen AST + Logistic Regression** is the default when the matched run is present. Both training versions have MFCC + Logistic Regression, Log-Mel CNN, Frozen AST + Logistic Regression, and Fine-tuned AST. Compare mode uses all available models in the selected version.
 
+The Detector opens with Human and AI examples from the verified Pilot test set and a side-by-side score comparison. The Canvas ZIP includes their exact 10-second evaluation excerpts with source credits. Both excerpts can be played, and each has a waveform, spectrogram, and segment score.
+
 - **Original Training** uses the original Pilot pipeline and each descriptor’s validation threshold. Pass `--out results/standard` before `demo` to use Expanded checkpoints for Original Training.
 - **Matched Audio Training** uses its own checkpoint and matched-validation threshold for every model. Each analysis window follows the recorded 16 kHz mono, 7 kHz low-pass, 64 kbps MP3 encode/decode chain and returns to the native 24 kHz feature pipeline before padding. AST then uses its 16 kHz input path. The default matched Frozen AST threshold is `0.4799314050351895`. Pass `demo --matched-out PATH` to set the matched run directory explicitly.
 
@@ -74,7 +76,7 @@ For programmatic use, `/analyze_track` takes the upload, model ID, compare-all f
 uv run --locked --extra cuda --extra demo python scripts/verify_deployment_consistency.py --out results/deployment_verification/local_parity.json
 ~~~
 
-See the [saved deployment comparison](results/deployment_verification/gradio_parity.json) and [current screenshots](docs/demo_screenshots/).
+See the [saved deployment comparison](results/deployment_verification/gradio_parity.json) and [deployment screenshots](docs/demo_screenshots/).
 
 ## Optional paired codec sensitivity replay
 
